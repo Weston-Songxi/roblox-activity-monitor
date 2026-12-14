@@ -1,0 +1,66 @@
+name: Roblox Monitor Hourly Sync & Pages Update
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'static/**'
+      - 'export_static_site.py'
+      - '.github/workflows/auto_sync.yml'
+  schedule:
+    - cron: '12 * * * *'
+    - cron: '20 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "rblx-monitor-sync"
+  cancel-in-progress: false
+
+jobs:
+  sync_and_build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore cached SQLite database
+        uses: actions/cache@v4
+        with:
+          path: data/roblox_monitor.db
+          key: rblx-sqlite-${{ github.run_id }}
+          restore-keys: |
+            rblx-sqlite-
+
+      - name: Sync live Roblox telemetry & export static read-only snapshot
+        run: |
+          if [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" = "00" ]; then
+            python export_static_site.py --import-seed --sync --force-report --export-seed
+          else
+            python export_static_site.py --import-seed --sync --export-seed
+          fi
+
+      - name: Commit updated static JSON snapshot to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ data/seed_state.json reports/
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(data): auto-sync Roblox CCU, Build Radar & RBLX snapshot [skip ci]"
+            git pull --rebase origin main || true
+            git push origin main
+          fi
