@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+data/roblox_monitor.db
+data/roblox_monitor.db-wal
+data/roblox_monitor.db-shm
+.DS_Store
