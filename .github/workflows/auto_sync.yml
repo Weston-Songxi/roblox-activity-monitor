@@ -48,17 +48,19 @@ jobs:
 
       - name: Sync live Roblox telemetry & export static read-only snapshot
         run: |
+          python export_static_site.py --import-seed --sync --skip-docs
+          python -m app.cloud_fallback
           if [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" = "00" ]; then
-            python export_static_site.py --import-seed --sync --force-report --export-seed
-          else
-            python export_static_site.py --import-seed --sync --export-seed
+            python -c "from app.reporter import generate_weekly_report as g; g(force=True)"
           fi
+          python export_static_site.py --export-seed
 
       - name: Commit updated static JSON snapshot to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/ data/seed_state.json reports/
+          git add docs data/seed_state.json
+          git add data/seed_timeseries.json reports 2>/dev/null || true
           if ! git diff --staged --quiet; then
             git commit -m "chore(data): auto-sync Roblox CCU, Build Radar & RBLX snapshot [skip ci]"
             git pull --rebase origin main || true
