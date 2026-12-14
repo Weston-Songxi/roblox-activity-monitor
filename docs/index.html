@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roblox 活跃度投研监控台 | RBLX Activity Monitor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: { 950: '#070b14', 900: '#0c1322', 800: '#131d33', 700: '#1d2b48' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+    .glass-card { transition: border-color 0.2s, box-shadow 0.2s; }
+    .tab-active { border-bottom: 2px solid #38bdf8; color: #38bdf8; font-weight: 600; }
+    .markdown-body h1 { font-size: 1.45rem; font-weight: 700; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(148,163,184,0.25); padding-bottom: 0.5rem; }
+    .markdown-body h2 { font-size: 1.15rem; font-weight: 700; margin-top: 1.4rem; margin-bottom: 0.6rem; color: #38bdf8; }
+    .markdown-body h3 { font-size: 1rem; font-weight: 600; margin-top: 1rem; margin-bottom: 0.4rem; }
+    .markdown-body p, .markdown-body li { font-size: 0.9rem; line-height: 1.65; margin-bottom: 0.35rem; }
+    .markdown-body ul { list-style: disc; padding-left: 1.35rem; margin-bottom: 0.75rem; }
+    .markdown-body blockquote { border-left: 3px solid #38bdf8; padding: 0.4rem 0.85rem; margin: 0.75rem 0; background: rgba(56,189,248,0.08); border-radius: 0.25rem; font-size: 0.85rem; }
+    .markdown-body table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.83rem; }
+    .markdown-body th, .markdown-body td { border: 1px solid rgba(148,163,184,0.22); padding: 0.45rem 0.65rem; text-align: left; }
+    .markdown-body th { background: rgba(30,41,59,0.55); font-weight: 600; }
+    html:not(.dark) .markdown-body th { background: #f1f5f9; }
+    .markdown-body hr { border: 0; border-top: 1px solid rgba(148,163,184,0.2); margin: 1rem 0; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 9999px; }
+  </style>
+  <script>window.STATIC_READONLY = true;</script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100 min-h-screen">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-navy-900/95 backdrop-blur">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow">R</div>
+          <div>
+            <div class="text-sm font-bold tracking-wide leading-tight">ROBLOX 活跃度监控台</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">RBLX Activity · Drivers · Bookings</div>
+          </div>
+        </div>
+        <nav class="hidden md:flex items-center gap-1 h-14">
+          <button onclick="switchTab('overview')" id="tab-btn-overview" class="tab-btn tab-active h-full px-3.5 text-sm transition">总览与活跃度</button>
+          <button onclick="switchTab('build')" id="tab-btn-build" class="tab-btn h-full px-3.5 text-sm text-slate-500 dark:text-slate-400 hover:text-sky-400 transition flex items-center gap-1.5">
+            <span>Roblox Build 雷达</span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">AI</span>
+          </button>
+          <button onclick="switchTab('rblx')" id="tab-btn-rblx" class="tab-btn h-full px-3.5 text-sm text-slate-500 dark:text-slate-400 hover:text-sky-400 transition">RBLX 股价 & Bookings</button>
+          <button onclick="switchTab('reports')" id="tab-btn-reports" class="tab-btn h-full px-3.5 text-sm text-slate-500 dark:text-slate-400 hover:text-sky-400 transition">周一自动周报</button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2.5 text-xs">
+        <div class="hidden lg:flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-navy-800 p-0.5">
+          <button onclick="setMode('last_week')" id="mode-last_week" class="px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium transition">上周完整周</button>
+          <button onclick="setMode('rolling_7d')" id="mode-rolling_7d" class="px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-sky-400 transition">近7日滚动</button>
+        </div>
+        <span id="last-sync-badge" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-navy-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700/70">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>加载中...</span>
+        </span>
+        <span id="readonly-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">
+          <span>☁️</span>
+          <span>云端自动更新 · 只读视图</span>
+        </span>
+        <button onclick="triggerSync()" id="btn-sync" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium flex items-center gap-1.5 transition shadow-sm">
+          <span id="sync-icon">↻</span>
+          <span id="sync-text">同步数据</span>
+        </button>
+        <button onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-navy-800 transition" title="切换浅色/深色主题">◐</button>
+      </div>
+    </div>
+    <!-- Mobile tabs -->
+    <div class="flex md:hidden border-t border-slate-200 dark:border-slate-800 text-xs">
+      <button onclick="switchTab('overview')" class="flex-1 py-2 text-center font-semibold text-sky-400">总览</button>
+      <button onclick="switchTab('build')" class="flex-1 py-2 text-center text-emerald-400">Build雷达</button>
+      <button onclick="switchTab('rblx')" class="flex-1 py-2 text-center text-slate-400">股价/Bookings</button>
+      <button onclick="switchTab('reports')" class="flex-1 py-2 text-center text-slate-400">周报</button>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-5">
+
+    <!-- ==================== TAB 1: OVERVIEW ==================== -->
+    <section id="tab-overview" class="space-y-5">
+
+      <!-- Row 1: 5 Executive KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="glass-card rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>全平台最新 CCU (Live)</span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 font-medium text-[10px]">30m更新</span>
+          </div>
+          <div id="kpi-live" class="text-2xl font-extrabold mt-1.5 tracking-tight">—</div>
+          <div id="kpi-live-ts" class="text-[11px] text-slate-400 mt-0.5">—</div>
+          <div id="spark-24h" class="h-10 w-full mt-1"></div>
+        </div>
+
+        <div class="glass-card rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span id="kpi-avg-label">周平均 CCU</span>
+            <span id="kpi-avg-wow" class="px-1.5 py-0.5 rounded text-[11px] font-semibold">—</span>
+          </div>
+          <div id="kpi-avg" class="text-2xl font-extrabold mt-1.5 tracking-tight">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+            <div class="flex justify-between"><span class="text-slate-400">工作日均 (周一–五)</span><span id="kpi-wkday" class="font-medium">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">周末均值 (周六–日)</span><span id="kpi-wknd" class="font-medium">—</span></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>周末峰值 CCU</span>
+            <span id="kpi-peak-wow" class="px-1.5 py-0.5 rounded text-[11px] font-semibold">—</span>
+          </div>
+          <div id="kpi-peak" class="text-2xl font-extrabold mt-1.5 tracking-tight text-sky-500 dark:text-sky-400">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+            <div class="flex justify-between"><span class="text-slate-400">触顶时间 (UTC)</span><span id="kpi-peak-ts" class="font-medium">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">前一周峰值</span><span id="kpi-prev-peak" class="font-medium">—</span></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>周日 / 周六均值留存比</span>
+            <span id="kpi-sun-wow" class="px-1.5 py-0.5 rounded text-[11px] font-semibold">—</span>
+          </div>
+          <div id="kpi-sunsat" class="text-2xl font-extrabold mt-1.5 tracking-tight">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+            <div class="flex justify-between"><span class="text-slate-400">周日峰值 CCU</span><span id="kpi-sun-peak" class="font-medium">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">本地 QTD 均量</span><span id="kpi-qtd-avg" class="font-medium">—</span></div>
+          </div>
+        </div>
+
+        <div onclick="switchTab('rblx')" class="cursor-pointer glass-card rounded-xl p-4 bg-gradient-to-br from-slate-900 to-navy-800 dark:from-navy-900 dark:to-navy-800 text-white border border-sky-500/30 hover:border-sky-400 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-300">
+            <span>NYSE: RBLX 股价</span>
+            <span id="kpi-rblx-day" class="px-1.5 py-0.5 rounded text-[11px] font-semibold">—</span>
+          </div>
+          <div id="kpi-rblx-price" class="text-2xl font-extrabold mt-1.5 tracking-tight">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-700/70 text-[11px] space-y-1 text-slate-300">
+            <div class="flex justify-between"><span>1周 / QTD 涨跌</span><span id="kpi-rblx-rets" class="font-medium">—</span></div>
+            <div class="flex justify-between"><span>Q4E Bookings 共识</span><span id="kpi-rblx-q4" class="font-medium text-sky-300">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Main Trend Chart + Attribution Waterfall & Concentration -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold">全平台 CCU 走势与周期对比</h2>
+              <p id="trend-subtitle" class="text-xs text-slate-500 dark:text-slate-400">本周 vs 上周半小时节点对齐（UTC）</p>
+            </div>
+            <div class="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-navy-800 p-0.5 text-xs">
+              <button onclick="setChartView('overlay')" id="cv-overlay" class="px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium">WoW 对齐叠加</button>
+              <button onclick="setChartView('timeline')" id="cv-timeline" class="px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300">连续走势</button>
+              <button onclick="setChartView('daily')" id="cv-daily" class="px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300">日均 vs 峰值</button>
+            </div>
+          </div>
+          <div id="chart-platform" class="h-[340px] w-full"></div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-5">
+          <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-sm font-bold">WoW 增量归因（谁在拉动大盘）</h2>
+              <span id="wf-total" class="text-xs font-semibold">—</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">头部体验周均 CCU 环比变动贡献（万人）</p>
+            <div id="chart-waterfall" class="h-[205px] w-full"></div>
+          </div>
+
+          <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-sm font-bold">流量结构健康度（头部集中度）</h2>
+              <span id="conc-top10" class="text-xs font-semibold text-sky-500">Top10: —%</span>
+            </div>
+            <div id="conc-bar" class="h-3.5 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-navy-800 mb-3"></div>
+            <div id="conc-legend" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2.5: Long-Term 3-Year Platform CCU Trend -->
+      <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm font-bold">长期全平台 CCU 走势（最高支持 3 年全景：2023.12 – 2026.12）</h2>
+              <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-400 text-[10px] font-semibold">RoTrends 日度 (24.10起)</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-semibold">SEC 财报隐含 ACU (3年全覆盖)</span>
+            </div>
+            <p id="yearly-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              绿色阶梯线为官方季度 Hours Engaged 精确换算的全平台真实平均并发 (Implied ACU)，与 RoTrends 日度曲线（2024-10-11起）同框对照，可直观校准索引扩容偏差
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+              <input id="toggle-1y-peak" type="checkbox" checked onchange="renderYearlyChart()" class="accent-amber-500" />
+              <span>显示日峰值</span>
+            </label>
+            <div class="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-navy-800 p-0.5">
+              <button onclick="setYearlyRange(90)" id="yr-90" class="yr-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300">90天</button>
+              <button onclick="setYearlyRange(365)" id="yr-365" class="yr-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300">过去1年</button>
+              <button onclick="setYearlyRange(790)" id="yr-790" class="yr-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300">2年+日度</button>
+              <button onclick="setYearlyRange(9999)" id="yr-9999" class="yr-btn px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium">3年全景</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3 text-xs">
+          <div class="px-3 py-2 rounded-lg bg-slate-50 dark:bg-navy-800/70 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] text-slate-400">3年官方隐含 ACU 跃升 (SEC)</div>
+            <div id="yr-stat-3y" class="text-sm font-bold mt-0.5 text-emerald-400">—</div>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-slate-50 dark:bg-navy-800/70 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] text-slate-400">最新 7日均线 vs 1年均值</div>
+            <div id="yr-stat-ma7" class="text-sm font-bold mt-0.5">—</div>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-slate-50 dark:bg-navy-800/70 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] text-slate-400">近 1 年峰值 / 历史峰值 (ATH)</div>
+            <div id="yr-stat-peak" class="text-sm font-bold mt-0.5 text-amber-400">—</div>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-slate-50 dark:bg-navy-800/70 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] text-slate-400">本季完整 QTD 日均 / 日度总跨度</div>
+            <div id="yr-stat-qtd" class="text-sm font-bold mt-0.5 text-sky-400">—</div>
+          </div>
+        </div>
+
+        <div id="chart-yearly" class="h-[350px] w-full"></div>
+      </div>
+
+      <!-- Row 3: Top Experiences Leaderboard & Quality Quadrant -->
+      <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 class="text-sm font-bold">头部体验龙虎榜 & 增长质量分析</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">结合峰均比（区分脉冲 vs 长青）与官方 Top Earning 畅销榜交叉验证 · 点击任意行查看 14 天单品曲线</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex rounded-lg bg-slate-100 dark:bg-navy-800 p-0.5">
+              <button onclick="setGamesView('table')" id="gv-table" class="px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium">数据表</button>
+              <button onclick="setGamesView('scatter')" id="gv-scatter" class="px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300">质量四象限图</button>
+            </div>
+            <input id="game-search" oninput="renderGamesTable()" type="text" placeholder="搜索游戏名 / 标签..." class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-navy-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500 w-44" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 mb-3 text-xs">
+          <button onclick="setGameFilter('all')" data-gf="all" class="gf-pill px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-500 border border-sky-500/40 font-medium">全部 Top 60</button>
+          <button onclick="setGameFilter('watchlist')" data-gf="watchlist" class="gf-pill px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-800 text-slate-500 dark:text-slate-300 border border-transparent">★ 自选池</button>
+          <button onclick="setGameFilter('evergreen')" data-gf="evergreen" class="gf-pill px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-800 text-slate-500 dark:text-slate-300 border border-transparent">💎 长青核心</button>
+          <button onclick="setGameFilter('spike')" data-gf="spike" class="gf-pill px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-800 text-slate-500 dark:text-slate-300 border border-transparent">⚡ 脉冲型</button>
+          <button onclick="setGameFilter('breakout')" data-gf="breakout" class="gf-pill px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-800 text-slate-500 dark:text-slate-300 border border-transparent">🚀 黑马飙升</button>
+          <button onclick="setGameFilter('earning')" data-gf="earning" class="gf-pill px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-800 text-slate-500 dark:text-slate-300 border border-transparent">💰 Top 30 畅销</button>
+        </div>
+
+        <div id="games-table-wrap" class="overflow-x-auto max-h-[460px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 z-10">
+              <tr>
+                <th class="py-2.5 px-2 w-8 text-center">★</th>
+                <th class="py-2.5 px-2 w-10">#</th>
+                <th class="py-2.5 px-2">体验名称 / 自动识别标签</th>
+                <th class="py-2.5 px-2">类型</th>
+                <th class="py-2.5 px-2 text-right">实时 CCU</th>
+                <th class="py-2.5 px-2 text-right">周期均 CCU</th>
+                <th class="py-2.5 px-2 text-right">WoW 环比</th>
+                <th class="py-2.5 px-2 text-right">周期峰值</th>
+                <th class="py-2.5 px-2 text-right" title="周期峰值 / 周期均值">峰均比</th>
+                <th class="py-2.5 px-2 text-right" title="周日均值 / 周六均值">周日留存</th>
+                <th class="py-2.5 px-2 text-right">畅销榜</th>
+              </tr>
+            </thead>
+            <tbody id="games-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+          </table>
+        </div>
+
+        <div id="games-scatter-wrap" class="hidden">
+          <div id="chart-scatter" class="h-[420px] w-full"></div>
+        </div>
+      </div>
+
+      <!-- Row 4: Alerts & Driver Feed + Catalyst Calendar -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold">异动监测 & Driver 自动归因流</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">自动捕捉百万峰值、黑马飙升、畅销榜跳升与游戏标题版本变更</p>
+            </div>
+          </div>
+          <div id="alerts-list" class="space-y-2 max-h-[320px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold">催化事件与假期日历</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">叠加在平台曲线之上，支持添加大作排期/官方活动</p>
+            </div>
+            <button id="btn-add-catalyst" onclick="toggleCatalystForm()" class="px-2.5 py-1 rounded-lg text-xs bg-slate-100 dark:bg-navy-800 hover:bg-sky-500 hover:text-white transition">+ 添加事件</button>
+          </div>
+          <div id="catalyst-form" class="hidden mb-3 p-3 rounded-lg bg-slate-100 dark:bg-navy-800 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+            <div class="grid grid-cols-3 gap-2">
+              <input id="cat-date" type="date" class="px-2 py-1.5 rounded bg-white dark:bg-navy-900 border border-slate-300 dark:border-slate-700" />
+              <select id="cat-type" class="px-2 py-1.5 rounded bg-white dark:bg-navy-900 border border-slate-300 dark:border-slate-700">
+                <option value="game_update">大作更新</option>
+                <option value="platform">平台活动</option>
+                <option value="holiday">欧美假期</option>
+                <option value="earnings">财报/业绩</option>
+              </select>
+              <input id="cat-title" type="text" placeholder="事件标题" class="px-2 py-1.5 rounded bg-white dark:bg-navy-900 border border-slate-300 dark:border-slate-700" />
+            </div>
+            <div class="flex gap-2">
+              <input id="cat-notes" type="text" placeholder="简短备注（预期影响 / 关注指标）" class="flex-1 px-2 py-1.5 rounded bg-white dark:bg-navy-900 border border-slate-300 dark:border-slate-700" />
+              <button onclick="saveCatalyst()" class="px-3 py-1.5 rounded bg-sky-600 text-white font-medium hover:bg-sky-500">保存</button>
+            </div>
+          </div>
+          <div id="catalysts-list" class="space-y-2 max-h-[320px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1.5: ROBLOX BUILD AI RADAR ==================== -->
+    <section id="tab-build" class="hidden space-y-5">
+      <div class="rounded-xl p-3.5 bg-gradient-to-r from-emerald-600/15 via-sky-600/10 to-transparent border border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <span class="font-bold text-emerald-400">🤖 Roblox Build 高频供给与商业化转化漏斗（L1 生成速率 → L2 队列存活 → L3 榜单突围）</span>
+          <span class="text-slate-500 dark:text-slate-400 ml-2">基于 Roblox 全局自增 <code>universeId</code> 边界二分探测 + 每日均匀随机样本 Multi-Agent 简介指纹识别 + 老样本回访</span>
+        </div>
+        <span id="br-frontier-pill" class="font-mono px-2.5 py-1 rounded bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300">最新 ID 边界: —</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>L1 昨日全平台新建游戏数</span>
+            <span id="br-mult-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold text-[11px]">—</span>
+          </div>
+          <div id="br-kpi-new" class="text-2xl font-extrabold mt-1.5 tracking-tight">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+            <div class="flex justify-between"><span class="text-slate-400">11月常态基准 (5国公测)</span><span id="br-nov-base" class="font-mono">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">12/08 美国上线后日均</span><span id="br-post-avg" class="font-mono font-semibold text-sky-400">—</span></div>
+          </div>
+        </div>
+
+        <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>L1 估算昨日 Build AI 产量</span>
+            <span id="br-share-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[11px]">占比 —%</span>
+          </div>
+          <div id="br-kpi-ai" class="text-2xl font-extrabold mt-1.5 tracking-tight text-emerald-500 dark:text-emerald-400">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+            <div class="flex justify-between"><span class="text-slate-400">美国上线后 AI 日均产量</span><span id="br-post-ai-avg" class="font-mono font-semibold">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">统计日期 (完整 UTC 日)</span><span id="br-latest-day" class="font-mono">—</span></div>
+          </div>
+        </div>
+
+        <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>L2 Build 队列迭代留存率</span>
+            <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 font-medium text-[10px]">T+2d以上样本</span>
+          </div>
+          <div id="br-kpi-iter" class="text-2xl font-extrabold mt-1.5 tracking-tight">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+            <div class="flex justify-between"><span class="text-slate-400">好友联机破冰率 (visits≥5)</span><span id="br-visits5" class="font-mono font-semibold">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">已追踪老样本池规模</span><span id="br-cohort-cnt" class="font-mono">—</span></div>
+          </div>
+        </div>
+
+        <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>L3 新锐榜 30天/90天新游率</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-400 font-medium text-[10px]">Q3财报基准 40%</span>
+          </div>
+          <div id="br-kpi-vintage" class="text-2xl font-extrabold mt-1.5 tracking-tight text-indigo-400">—</div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+            <div class="flex justify-between"><span class="text-slate-400">畅销榜 Top Earning 90天新游率</span><span id="br-earn-90d" class="font-mono font-semibold text-amber-400">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">转化意义</span><span>检验 AI 供给能否变现</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold">L1 全平台每日新建游戏量拆分：Roblox Build AI vs 传统 Studio</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">左轴：每日新增 <code>universeId</code> 数量（万/天）· 右轴：抽样识别的 Build AI 文本指纹占比 (%) · 红线为 12/08 美国正式上线</p>
+          </div>
+          <div id="chart-build-velocity" class="h-[340px] w-full"></div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-5">
+          <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="mb-1.5">
+              <h2 class="text-sm font-bold">L2 质量检验：Build AI 项目 vs 传统新建留存对比</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">对创建满 2 天以上样本回访，检验是「3分钟玩具」还是「持续迭代联机」</p>
+            </div>
+            <div id="chart-build-cohort" class="h-[175px] w-full"></div>
+          </div>
+
+          <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="mb-2">
+              <h2 class="text-sm font-bold">L3 官方四大榜单「新血渗透率」（30天 / 90天内新建占比）</h2>
+            </div>
+            <div id="br-vintage-bars" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="mb-3">
+            <h2 class="text-sm font-bold">最新抽样捕获的 Roblox Build AI 原生项目样本</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">可见 Multi-Agent 自动生成的英文标题与场景简介指纹 · 点击可跳转 Roblox 官网核验</p>
+          </div>
+          <div id="br-samples-list" class="space-y-2 max-h-[360px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="lg:col-span-6 rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="mb-3">
+            <h2 class="text-sm font-bold">近 60 天新建且冲入官方榜单的新晋黑马池（L3 商业化漏斗）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">跟踪新供给大潮中真正突围算法并进入畅销榜的头部新游 · 点击查看 14 天曲线</p>
+          </div>
+          <div class="overflow-x-auto max-h-[360px] overflow-y-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th class="py-2 px-2">体验名称</th>
+                  <th class="py-2 px-2">创建日(龄)</th>
+                  <th class="py-2 px-2 text-right">实时 CCU</th>
+                  <th class="py-2 px-2 text-right">新锐榜</th>
+                  <th class="py-2 px-2 text-right">畅销榜</th>
+                </tr>
+              </thead>
+              <tbody id="br-breakouts-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: RBLX STOCK & BOOKINGS ==================== -->
+    <section id="tab-rblx" class="hidden space-y-5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div class="col-span-2 rounded-xl p-4 bg-gradient-to-r from-navy-900 to-navy-800 text-white border border-sky-500/30">
+          <div class="text-xs text-slate-400">NYSE: RBLX 最新价</div>
+          <div class="flex items-baseline gap-3 mt-1">
+            <span id="rblx-price" class="text-3xl font-black">—</span>
+            <span id="rblx-day-chg" class="text-sm font-bold">—</span>
+          </div>
+          <div id="rblx-time" class="text-[11px] text-slate-400 mt-1">—</div>
+        </div>
+        <div class="rounded-xl p-3.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-[11px] text-slate-400">近 1 周涨跌</div>
+          <div id="rblx-1w" class="text-xl font-bold mt-1.5">—</div>
+        </div>
+        <div class="rounded-xl p-3.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-[11px] text-slate-400">近 1 月涨跌</div>
+          <div id="rblx-1m" class="text-xl font-bold mt-1.5">—</div>
+        </div>
+        <div class="rounded-xl p-3.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-[11px] text-slate-400">季初至今 (QTD)</div>
+          <div id="rblx-qtd" class="text-xl font-bold mt-1.5">—</div>
+        </div>
+        <div class="rounded-xl p-3.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-[11px] text-slate-400">年初至今 (YTD)</div>
+          <div id="rblx-ytd" class="text-xl font-bold mt-1.5">—</div>
+        </div>
+        <div class="rounded-xl p-3.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-[11px] text-slate-400">52周价格区间</div>
+          <div id="rblx-52w" class="text-sm font-bold mt-2">—</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-sm font-bold">RBLX 股价走势 vs 全平台 CCU（双轴对照）</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">左轴：NYSE: RBLX 日收盘价 ($) · 右轴：RoTrends 7日均线 (24.10起) & 官方财报隐含 ACU (3年完整)</p>
+            </div>
+            <div class="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-navy-800 p-0.5 text-xs">
+              <button onclick="setRblxRange(365)" id="rr-365" class="px-2 py-1 rounded-md text-slate-500 dark:text-slate-300">1年</button>
+              <button onclick="setRblxRange(790)" id="rr-790" class="px-2 py-1 rounded-md text-slate-500 dark:text-slate-300">2年+</button>
+              <button onclick="setRblxRange(9999)" id="rr-9999" class="px-2 py-1 rounded-md bg-sky-500 text-white font-medium">3年全景</button>
+            </div>
+          </div>
+          <div id="chart-rblx-ccu" class="h-[360px] w-full"></div>
+        </div>
+
+        <div class="lg:col-span-5 rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-sm font-bold">季度 Bookings & 官方隐含 ACU</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">可切换查看 2026 预期对照或 3 年全周期 (13季) 演变</p>
+            </div>
+            <div class="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-navy-800 p-0.5 text-xs">
+              <button onclick="setBookingsView('3y')" id="bv-3y" class="px-2 py-1 rounded-md bg-sky-500 text-white font-medium">3年(13季)</button>
+              <button onclick="setBookingsView('2026')" id="bv-2026" class="px-2 py-1 rounded-md text-slate-500 dark:text-slate-300">2026预期</button>
+            </div>
+          </div>
+          <div id="chart-bookings" class="h-[360px] w-full"></div>
+        </div>
+      </div>
+
+      <div class="rounded-xl p-4 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 id="consensus-card-title" class="text-sm font-bold">Bookings 市场一致预期 & 运营指标对照表（支持自定义编辑）</h2>
+            <p id="consensus-card-sub" class="text-xs text-slate-500 dark:text-slate-400">已预置 2026 Q1–Q3 实际财报、Q4 2026 指引与华尔街共识；可随时点击「编辑」录入你的 Bloomberg / Visible Alpha / 买方预测</p>
+          </div>
+          <div id="qtd-bridge-pill" class="px-3 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/30 text-xs text-sky-400 font-medium">—</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300">
+              <tr>
+                <th class="py-2.5 px-3">周期</th>
+                <th class="py-2.5 px-2">状态</th>
+                <th class="py-2.5 px-2 text-right">实际 Bookings ($M)</th>
+                <th class="py-2.5 px-2 text-right">公司指引区间 ($M)</th>
+                <th class="py-2.5 px-2 text-right">市场一致预期 ($M)</th>
+                <th class="py-2.5 px-2 text-right">YoY</th>
+                <th class="py-2.5 px-2 text-right">DAU (M)</th>
+                <th class="py-2.5 px-2 text-right">总时长 (B hrs)</th>
+                <th class="py-2.5 px-2 text-right" title="Hours Engaged / 季度总小时数">财报隐含 ACU (M)</th>
+                <th class="py-2.5 px-2">投研备注</th>
+                <th id="th-consensus-action" class="py-2.5 px-2 text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody id="consensus-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MONDAY WEEKLY REPORTS ==================== -->
+    <section id="tab-reports" class="hidden space-y-4">
+      <div class="rounded-xl p-4 bg-gradient-to-r from-sky-600/15 via-indigo-600/10 to-transparent border border-sky-500/30 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold flex items-center gap-2">
+            <span>📅 每周一自动周报引擎</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-400 font-semibold">每周一 09:00 自动运行</span>
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">自动汇总上周（周一至周日 UTC）大盘 CCU、环比归因、头部更新 Driver、以及 RBLX 股价与 Bookings 预期，同时保存为本地 Markdown 文件（<code>reports/</code>）。</p>
+        </div>
+        <button onclick="generateReportNow()" id="btn-gen-report" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-sm transition">
+          ⚡ 立即生成 / 刷新上周周报
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-3 rounded-xl p-3 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="text-xs font-bold text-slate-500 dark:text-slate-400 px-2 pb-2 border-b border-slate-200 dark:border-slate-800">已生成历史周报</div>
+          <div id="reports-sidebar" class="mt-2 space-y-1.5 max-h-[600px] overflow-y-auto"></div>
+        </div>
+
+        <div class="lg:col-span-9 rounded-xl p-5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+            <div id="report-meta" class="text-xs text-slate-500 dark:text-slate-400">选择左侧周报或点击右上角生成</div>
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="copyCurrentReport()" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-navy-800 hover:bg-slate-200 dark:hover:bg-navy-700 transition">📋 复制 Markdown</button>
+              <button onclick="downloadCurrentReport()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium transition">⬇ 下载 .md 文件</button>
+            </div>
+          </div>
+          <div id="report-viewer" class="markdown-body max-h-[680px] overflow-y-auto pr-2"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== GAME DRILL-DOWN DRAWER ==================== -->
+  <div id="drawer-backdrop" onclick="closeDrawer()" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-40"></div>
+  <aside id="game-drawer" class="fixed top-0 right-0 h-full w-full max-w-xl bg-white dark:bg-navy-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl z-50 transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 id="dr-name" class="text-base font-bold">—</h3>
+          <span id="dr-genre" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-navy-800 text-[11px] text-slate-500 dark:text-slate-300">—</span>
+        </div>
+        <div id="dr-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">—</div>
+      </div>
+      <button onclick="closeDrawer()" class="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-navy-800 text-slate-400 text-lg">✕</button>
+    </div>
+    <div class="p-4 overflow-y-auto flex-1 space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        <div class="p-3 rounded-lg bg-slate-100 dark:bg-navy-800">
+          <div class="text-slate-400 text-[11px]">实时 CCU</div>
+          <div id="dr-live" class="text-lg font-bold mt-0.5">—</div>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-100 dark:bg-navy-800">
+          <div class="text-slate-400 text-[11px]">上周均值 / WoW</div>
+          <div id="dr-avg" class="text-lg font-bold mt-0.5">—</div>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-100 dark:bg-navy-800">
+          <div class="text-slate-400 text-[11px]">上周峰值 / 峰均比</div>
+          <div id="dr-peak" class="text-lg font-bold mt-0.5 text-sky-400">—</div>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-100 dark:bg-navy-800">
+          <div class="text-slate-400 text-[11px]">畅销榜排名</div>
+          <div id="dr-earn" class="text-lg font-bold mt-0.5">—</div>
+        </div>
+      </div>
+
+      <div class="rounded-xl p-3 bg-slate-50 dark:bg-navy-950/60 border border-slate-200 dark:border-slate-800">
+        <div class="text-xs font-semibold mb-1.5">近 14 天半小时 CCU 走势（UTC）</div>
+        <div id="chart-drawer" class="h-[260px] w-full"></div>
+      </div>
+
+      <div id="dr-meta" class="text-xs space-y-1.5 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-navy-800/50 p-3 rounded-lg"></div>
+      <div id="dr-links" class="flex flex-wrap gap-2 text-xs"></div>
+    </div>
+  </aside>
+
+  <!-- ==================== CONSENSUS EDIT MODAL ==================== -->
+  <div id="consensus-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-700 p-5 shadow-2xl">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="cm-title" class="font-bold text-sm">编辑 Bookings 预期</h3>
+        <button onclick="closeConsensusModal()" class="text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3 mt-4 text-xs">
+        <label class="space-y-1"><span class="text-slate-400">实际 Bookings ($M)</span><input id="cm-actual" type="number" step="0.1" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="space-y-1"><span class="text-slate-400">市场一致预期 ($M)</span><input id="cm-consensus" type="number" step="0.1" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="space-y-1"><span class="text-slate-400">指引下限 ($M)</span><input id="cm-glow" type="number" step="0.1" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="space-y-1"><span class="text-slate-400">指引上限 ($M)</span><input id="cm-ghigh" type="number" step="0.1" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="space-y-1"><span class="text-slate-400">YoY 增速 (%)</span><input id="cm-yoy" type="number" step="0.1" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="space-y-1"><span class="text-slate-400">DAU (M)</span><input id="cm-dau" type="number" step="0.1" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="space-y-1"><span class="text-slate-400">Hours Engaged (B)</span><input id="cm-hours" type="number" step="0.1" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="space-y-1"><span class="text-slate-400">隐含 ACU (M)</span><input id="cm-acu" type="number" step="0.01" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+        <label class="col-span-2 space-y-1"><span class="text-slate-400">备注说明</span><input id="cm-notes" type="text" class="w-full px-2.5 py-1.5 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700" /></label>
+      </div>
+      <div class="flex justify-end gap-2 mt-5 text-xs">
+        <button onclick="closeConsensusModal()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-navy-800">取消</button>
+        <button onclick="saveConsensusEdit()" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">保存更新</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-medium shadow-xl"></div>
+
+<script>
+  const IS_STATIC_READONLY = Boolean(window.STATIC_READONLY)
+    || location.hostname.endsWith('github.io')
+    || location.hostname.endsWith('vercel.app')
+    || location.hostname.endsWith('pages.dev')
+    || new URLSearchParams(location.search).get('readonly') === '1';
+
+  const cacheBust = () => Math.floor(Date.now() / 60000);
+
+  let state = {
+    tab: 'overview',
+    mode: 'last_week',
+    chartView: 'overlay',
+    yearlyRange: 9999,
+    rblxRange: 9999,
+    bookingsView: '3y',
+    gamesView: 'table',
+    gameFilter: 'all',
+    overview: null,
+    rblx: null,
+    buildRadar: null,
+    reports: [],
+    activeReportWeek: null,
+    editingQuarter: null,
+    gamesDetailCache: null,
+    localWatchlist: new Set(JSON.parse(localStorage.getItem('rblx_ro_watchlist') || '[]')),
+  };
+
+  function applyReadonlyUI() {
+    if (!IS_STATIC_READONLY) return;
+    const hideIds = ['btn-sync', 'btn-add-catalyst', 'th-consensus-action', 'btn-gen-report'];
+    hideIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
+    const badge = document.getElementById('readonly-badge');
+    if (badge) {
+      badge.classList.remove('hidden');
+      badge.classList.add('inline-flex');
+    }
+    const cTitle = document.getElementById('consensus-card-title');
+    if (cTitle) cTitle.textContent = 'Bookings 市场一致预期 & 运营指标对照表';
+    const cSub = document.getElementById('consensus-card-sub');
+    if (cSub) cSub.textContent = '涵盖 2026 Q1–Q3 实际财报、Q4 2026 公司指引、市场一致预期及财报隐含 ACU 对照（访客只读视图）';
+  }
+
+  const charts = {};
+  function getChart(id) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    if (!charts[id]) charts[id] = echarts.init(el);
+    return charts[id];
+  }
+  window.addEventListener('resize', () => Object.values(charts).forEach(c => c && c.resize()));
+
+  function isDark() { return document.documentElement.classList.contains('dark'); }
+  function axisTextColor() { return isDark() ? '#94a3b8' : '#475569'; }
+  function splitLineColor() { return isDark() ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)'; }
+
+  function fmtWan(v) {
+    if (v === null || v === undefined) return '—';
+    if (Math.abs(v) >= 1000000) return (v / 10000).toLocaleString('zh-CN', { maximumFractionDigits: 0 }) + ' 万';
+    return (v / 10000).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + ' 万';
+  }
+  function fmtM(v) {
+    if (v === null || v === undefined) return '—';
+    return (v / 1e6).toFixed(2) + 'M';
+  }
+  function fmtPct(v) {
+    if (v === null || v === undefined) return '—';
+    return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+  }
+  function badgeClass(v) {
+    if (v === null || v === undefined) return 'bg-slate-200 dark:bg-navy-800 text-slate-400';
+    if (v > 0.5) return 'bg-emerald-500/15 text-emerald-500';
+    if (v < -0.5) return 'bg-rose-500/15 text-rose-500';
+    return 'bg-amber-500/15 text-amber-500';
+  }
+  function textPctClass(v) {
+    if (v === null || v === undefined) return 'text-slate-400';
+    if (v > 0) return 'text-emerald-500';
+    if (v < 0) return 'text-rose-500';
+    return 'text-slate-400';
+  }
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 3000);
+  }
+
+  function toggleTheme() {
+    document.documentElement.classList.toggle('dark');
+    rerenderAllCharts();
+  }
+
+  function switchTab(tab) {
+    state.tab = tab;
+    ['overview', 'build', 'rblx', 'reports'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      const btn = document.getElementById('tab-btn-' + t);
+      if (btn) {
+        btn.classList.toggle('tab-active', t === tab);
+        btn.classList.toggle('text-slate-500', t !== tab);
+        btn.classList.toggle('dark:text-slate-400', t !== tab);
+      }
+    });
+    setTimeout(() => {
+      if (tab === 'rblx' && state.rblx) renderRblxCharts();
+      if (tab === 'build') { if (state.buildRadar) renderBuildRadar(); else loadBuildRadar(); }
+      if (tab === 'overview' && state.overview) rerenderAllCharts();
+      if (tab === 'reports') loadReports();
+    }, 30);
+  }
+
+  async function setMode(mode) {
+    state.mode = mode;
+    ['last_week', 'rolling_7d'].forEach(m => {
+      const el = document.getElementById('mode-' + m);
+      if (m === mode) {
+        el.className = 'px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium transition';
+      } else {
+        el.className = 'px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-sky-400 transition';
+      }
+    });
+    await loadOverview();
+  }
+
+  function setChartView(v) {
+    state.chartView = v;
+    ['overlay', 'timeline', 'daily'].forEach(k => {
+      document.getElementById('cv-' + k).className = k === v
+        ? 'px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium'
+        : 'px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300';
+    });
+    renderPlatformChart();
+  }
+
+  function setGamesView(v) {
+    state.gamesView = v;
+    ['table', 'scatter'].forEach(k => {
+      document.getElementById('gv-' + k).className = k === v
+        ? 'px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium'
+        : 'px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300';
+    });
+    document.getElementById('games-table-wrap').classList.toggle('hidden', v !== 'table');
+    document.getElementById('games-scatter-wrap').classList.toggle('hidden', v !== 'scatter');
+    if (v === 'scatter') setTimeout(renderScatterChart, 30);
+  }
+
+  function setGameFilter(f) {
+    state.gameFilter = f;
+    document.querySelectorAll('.gf-pill').forEach(el => {
+      const active = el.dataset.gf === f;
+      el.className = active
+        ? 'gf-pill px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-500 border border-sky-500/40 font-medium'
+        : 'gf-pill px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-800 text-slate-500 dark:text-slate-300 border border-transparent';
+    });
+    renderGamesTable();
+    if (state.gamesView === 'scatter') renderScatterChart();
+  }
+
+  async function loadAll() {
+    await Promise.all([loadOverview(), loadRblx(), loadBuildRadar()]);
+  }
+
+  async function loadBuildRadar() {
+    const url = IS_STATIC_READONLY ? `./data/build_radar.json?v=${cacheBust()}` : '/api/build-radar';
+    const res = await fetch(url);
+    state.buildRadar = await res.json();
+    if (!state.buildRadar.empty && state.tab === 'build') {
+      renderBuildRadar();
+    }
+  }
+
+  function renderBuildRadar() {
+    if (!state.buildRadar || state.buildRadar.empty) return;
+    const d = state.buildRadar;
+    const k = d.kpis;
+    const tc = axisTextColor();
+    const sc = splitLineColor();
+
+    document.getElementById('br-frontier-pill').textContent = `最新 ID 边界: ${k.frontier_uid.toLocaleString()}`;
+    document.getElementById('br-kpi-new').textContent = fmtWan(k.latest_new_universes) + ' / 天';
+    document.getElementById('br-mult-badge').textContent = `${k.vs_baseline_mult}x 较11月基准`;
+    document.getElementById('br-nov-base').textContent = fmtWan(k.nov_baseline) + ' / 天';
+    document.getElementById('br-post-avg').textContent = fmtWan(k.post_us_avg_universes) + ' / 天';
+
+    document.getElementById('br-kpi-ai').textContent = fmtWan(k.latest_est_build) + ' / 天';
+    document.getElementById('br-share-badge').textContent = `占比 ${k.latest_build_share_pct}%`;
+    document.getElementById('br-post-ai-avg').textContent = fmtWan(k.post_us_avg_build) + ' / 天';
+    document.getElementById('br-latest-day').textContent = k.latest_day;
+
+    document.getElementById('br-kpi-iter').textContent = `${k.ai_iter_30m_pct}%`;
+    document.getElementById('br-visits5').textContent = `${k.ai_visits_5_pct}%`;
+    const totalAged = (d.cohorts[0]?.count || 0) + (d.cohorts[1]?.count || 0);
+    document.getElementById('br-cohort-cnt').textContent = `${totalAged} 款 (AI ${d.cohorts[0]?.count || 0} / 传统 ${d.cohorts[1]?.count || 0})`;
+
+    document.getElementById('br-kpi-vintage').textContent = `${k.upcoming_30d_pct}% / ${k.upcoming_90d_pct}%`;
+    document.getElementById('br-earn-90d').textContent = `${k.earning_90d_pct}%`;
+
+    const ch1 = getChart('chart-build-velocity');
+    const ser = d.daily_series || [];
+    const days = ser.map(x => x.day.slice(5));
+    const launchIdx = days.indexOf('12-08');
+    const markLines = launchIdx >= 0 ? [{
+      xAxis: '12-08',
+      label: { formatter: '12/08 Build 美国上线', color: '#f43f5e', fontSize: 10, position: 'insideEndTop' },
+      lineStyle: { color: '#f43f5e', type: 'dashed', width: 1.6 }
+    }] : [];
+
+    ch1.setOption({
+      tooltip: { trigger: 'axis' },
+      legend: { top: 0, textStyle: { color: tc, fontSize: 11 } },
+      grid: { left: 50, right: 48, top: 36, bottom: 28 },
+      xAxis: { type: 'category', data: days, axisLabel: { color: tc, fontSize: 10 } },
+      yAxis: [
+        { type: 'value', name: '新建数 (万/天)', nameTextStyle: { color: tc, fontSize: 10 }, axisLabel: { color: tc, fontSize: 10, formatter: v => v + '万' }, splitLine: { lineStyle: { color: sc } } },
+        { type: 'value', name: 'AI 占比', min: 0, max: 100, nameTextStyle: { color: tc, fontSize: 10 }, axisLabel: { color: tc, fontSize: 10, formatter: v => v + '%' }, splitLine: { show: false } }
+      ],
+      series: [
+        {
+          name: '估算 Roblox Build AI 生成', type: 'bar', stack: 'tot', yAxisIndex: 0,
+          data: ser.map(x => +(x.est_build_games / 10000).toFixed(1)),
+          itemStyle: { color: '#10b981' },
+          markLine: { symbol: 'none', data: markLines }
+        },
+        {
+          name: '传统 Studio / 其他新建', type: 'bar', stack: 'tot', yAxisIndex: 0,
+          data: ser.map(x => +(x.est_studio_games / 10000).toFixed(1)),
+          itemStyle: { color: isDark() ? '#334155' : '#cbd5e1', borderRadius: [3, 3, 0, 0] }
+        },
+        {
+          name: 'Build AI 指纹占比 (%)', type: 'line', yAxisIndex: 1, smooth: true,
+          data: ser.map(x => x.build_ai_share_pct),
+          lineStyle: { width: 2.3, color: '#f59e0b' }, itemStyle: { color: '#f59e0b' }
+        }
+      ]
+    }, true);
+
+    const ch2 = getChart('chart-build-cohort');
+    const cAI = d.cohorts[0] || {};
+    const cST = d.cohorts[1] || {};
+    const metricsLbl = ['>30m 二次迭代', '>24h 跨日精修', '有效开局 (≥1访)', '好友联机 (≥5访)', '小型破圈 (≥50访)'];
+    ch2.setOption({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: v => v + '%' },
+      legend: { top: 0, textStyle: { color: tc, fontSize: 10.5 } },
+      grid: { left: 40, right: 16, top: 28, bottom: 24 },
+      xAxis: { type: 'category', data: metricsLbl, axisLabel: { color: tc, fontSize: 9.5, interval: 0 } },
+      yAxis: { type: 'value', axisLabel: { color: tc, fontSize: 9.5, formatter: v => v + '%' }, splitLine: { lineStyle: { color: sc } } },
+      series: [
+        { name: `Build AI (${cAI.count || 0}款)`, type: 'bar', data: [cAI.iter_30m_pct, cAI.iter_24h_pct, cAI.visits_1_pct, cAI.visits_5_pct, cAI.visits_50_pct], itemStyle: { color: '#10b981', borderRadius: [3, 3, 0, 0] } },
+        { name: `传统新建 (${cST.count || 0}款)`, type: 'bar', data: [cST.iter_30m_pct, cST.iter_24h_pct, cST.visits_1_pct, cST.visits_5_pct, cST.visits_50_pct], itemStyle: { color: '#64748b', borderRadius: [3, 3, 0, 0] } }
+      ]
+    }, true);
+
+    document.getElementById('br-vintage-bars').innerHTML = (d.chart_vintages || []).map(v => `
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">${v.chart} <span class="text-slate-400 font-normal">(${v.total}款)</span></span>
+          <span class="font-mono"><span class="text-emerald-400 font-bold">30天: ${v.share_30d_pct}%</span> · <span class="text-sky-400 font-semibold">90天: ${v.share_90d_pct}%</span></span>
+        </div>
+        <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-navy-800 overflow-hidden relative">
+          <div class="h-full bg-sky-500/45 absolute left-0 top-0 rounded-full" style="width:${Math.min(100, v.share_90d_pct)}%"></div>
+          <div class="h-full bg-emerald-500 absolute left-0 top-0 rounded-full" style="width:${Math.min(100, v.share_30d_pct)}%"></div>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('br-samples-list').innerHTML = (d.recent_ai_samples || []).map(s => `
+      <a target="_blank" href="${s.root_place_id ? 'https://www.roblox.com/games/' + s.root_place_id : '#'}" class="block p-2.5 rounded-lg bg-slate-50 dark:bg-navy-800/60 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-semibold shrink-0">Build AI</span>
+            <span class="font-bold truncate">${s.name}</span>
+          </div>
+          <span class="text-[10px] font-mono text-slate-400 shrink-0">${s.created_day} · ${s.visits}访 ${s.iterated_30m ? '· 已迭代' : ''}</span>
+        </div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">${s.description}</div>
+      </a>
+    `).join('');
+
+    document.getElementById('br-breakouts-tbody').innerHTML = (d.new_breakouts || []).map(g => `
+      <tr onclick="openGameDrawer(${g.universe_id})" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-navy-800/70 transition">
+        <td class="py-2 px-2">
+          <div class="font-semibold">${g.name}</div>
+          <div class="text-[10px] text-slate-400">${g.creator_name || ''}</div>
+        </td>
+        <td class="py-2 px-2 font-mono text-[11px] text-slate-400 whitespace-nowrap">${g.created_date.slice(5)} <span class="text-emerald-400">(${g.age_days}d)</span></td>
+        <td class="py-2 px-2 text-right font-mono font-bold">${fmtWan(g.playing)}</td>
+        <td class="py-2 px-2 text-right font-mono">${g.up_coming_rank ? '#' + g.up_coming_rank : '—'}</td>
+        <td class="py-2 px-2 text-right font-mono font-semibold text-amber-400">${g.top_earning_rank ? '#' + g.top_earning_rank : '—'}</td>
+      </tr>
+    `).join('');
+  }
+
+  async function loadOverview() {
+    const url = IS_STATIC_READONLY
+      ? `./data/overview_${state.mode}.json?v=${cacheBust()}`
+      : `/api/overview?mode=${state.mode}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (IS_STATIC_READONLY && data && Array.isArray(data.games) && state.localWatchlist.size > 0) {
+      data.games.forEach(g => {
+        if (state.localWatchlist.has(g.universe_id)) g.is_watchlist = true;
+      });
+    }
+    state.overview = data;
+    if (data.empty) {
+      document.getElementById('last-sync-badge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>首次数据同步中...</span>';
+      return;
+    }
+    renderOverview();
+  }
+
+  async function loadRblx() {
+    const url = IS_STATIC_READONLY ? `./data/rblx.json?v=${cacheBust()}` : '/api/rblx';
+    const res = await fetch(url);
+    state.rblx = await res.json();
+    renderRblxKPI();
+    renderRblxTab();
+  }
+
+  function renderOverview() {
+    const d = state.overview;
+    const k = d.kpis;
+    document.getElementById('last-sync-badge').innerHTML =
+      `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>最新点: ${d.latest_ts} UTC</span>`;
+
+    document.getElementById('kpi-live').textContent = fmtWan(k.live_ccu) + ` (${fmtM(k.live_ccu)})`;
+    document.getElementById('kpi-live-ts').textContent = `节点 ${d.latest_ts} UTC`;
+
+    document.getElementById('kpi-avg-label').textContent = state.mode === 'last_week' ? '上周平均 CCU' : '近7日平均 CCU';
+    document.getElementById('kpi-avg').textContent = fmtWan(k.curr_avg);
+    const avgW = document.getElementById('kpi-avg-wow');
+    avgW.textContent = fmtPct(k.wow_avg_pct) + ' WoW';
+    avgW.className = 'px-1.5 py-0.5 rounded text-[11px] font-semibold ' + badgeClass(k.wow_avg_pct);
+
+    document.getElementById('kpi-wkday').innerHTML = `${fmtWan(k.curr_weekday_avg)} <span class="${textPctClass(k.wow_weekday_pct)}">(${fmtPct(k.wow_weekday_pct)})</span>`;
+    document.getElementById('kpi-wknd').innerHTML = `${fmtWan(k.curr_weekend_avg)} <span class="${textPctClass(k.wow_weekend_pct)}">(${fmtPct(k.wow_weekend_pct)})</span>`;
+
+    document.getElementById('kpi-peak').textContent = fmtWan(k.curr_peak);
+    const pkW = document.getElementById('kpi-peak-wow');
+    pkW.textContent = fmtPct(k.wow_peak_pct) + ' WoW';
+    pkW.className = 'px-1.5 py-0.5 rounded text-[11px] font-semibold ' + badgeClass(k.wow_peak_pct);
+    document.getElementById('kpi-peak-ts').textContent = k.curr_peak_ts ? k.curr_peak_ts.slice(5, 16) : '—';
+    document.getElementById('kpi-prev-peak').textContent = fmtWan(k.prev_peak);
+
+    document.getElementById('kpi-sunsat').textContent = k.sun_sat_ratio !== null ? k.sun_sat_ratio.toFixed(1) + '%' : '—';
+    const sunW = document.getElementById('kpi-sun-wow');
+    sunW.textContent = '周日峰值 ' + fmtPct(k.wow_sun_peak_pct);
+    sunW.className = 'px-1.5 py-0.5 rounded text-[11px] font-semibold ' + badgeClass(k.wow_sun_peak_pct);
+    document.getElementById('kpi-sun-peak').textContent = fmtWan(k.curr_sun_peak);
+    document.getElementById('kpi-qtd-avg').textContent = `${fmtWan(k.qtd_avg)} (${k.qtd_days_tracked}天)`;
+
+    renderSpark24h();
+    renderPlatformChart();
+    renderYearlyChart();
+    renderWaterfallChart();
+    renderConcentration();
+    renderGamesTable();
+    renderAlerts();
+    renderCatalysts();
+    if (state.gamesView === 'scatter') renderScatterChart();
+  }
+
+  function setYearlyRange(days) {
+    state.yearlyRange = days;
+    [90, 365, 790, 9999].forEach(d => {
+      const el = document.getElementById('yr-' + d);
+      if (!el) return;
+      el.className = d === days
+        ? 'yr-btn px-2.5 py-1 rounded-md bg-sky-500 text-white font-medium'
+        : 'yr-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-300';
+    });
+    renderYearlyChart();
+  }
+
+  function renderYearlyChart() {
+    if (!state.overview || !state.overview.yearly) return;
+    const yr = state.overview.yearly;
+    const full = yr.series || [];
+    const s = yr.summary || {};
+
+    document.getElementById('yr-stat-3y').innerHTML = (s.acu_3y_from && s.acu_3y_to)
+      ? `${s.acu_3y_from.toFixed(2)}M → ${s.acu_3y_to.toFixed(2)}M <span class="text-emerald-400">(${fmtPct(s.acu_3y_growth_pct)})</span>`
+      : '—';
+    document.getElementById('yr-stat-ma7').innerHTML = s.latest_ma7
+      ? `${(s.latest_ma7 / 1e6).toFixed(2)}M <span class="${textPctClass(s.vs_1y_avg_pct)}">(${fmtPct(s.vs_1y_avg_pct)})</span>`
+      : '—';
+    document.getElementById('yr-stat-peak').textContent = s.peak_1y
+      ? `${(s.peak_1y / 1e6).toFixed(2)}M (${(s.peak_1y_day || '').slice(2)})` + (s.ath_ccu ? ` · ATH ${(s.ath_ccu / 1e6).toFixed(2)}M` : '')
+      : '—';
+    document.getElementById('yr-stat-qtd').textContent = s.qtd_full_avg
+      ? `${(s.qtd_full_avg / 1e6).toFixed(2)}M (${s.qtd_full_days}天) · 日度共${s.daily_days_total || 0}天`
+      : '—';
+
+    if (!full.length) return;
+    let slice;
+    if (state.yearlyRange === 790) {
+      slice = full.filter(x => x.avg_ccu !== null);
+    } else if (state.yearlyRange >= full.length) {
+      slice = full;
+    } else {
+      slice = full.slice(-state.yearlyRange);
+    }
+
+    const showPeak = document.getElementById('toggle-1y-peak')?.checked ?? true;
+    const ch = getChart('chart-yearly');
+    const tc = axisTextColor();
+    const sc = splitLineColor();
+
+    const dates = slice.map(x => x.date);
+    const series = [
+      {
+        name: 'RoTrends 日均 CCU',
+        type: 'bar',
+        barMaxWidth: 4,
+        data: slice.map(x => x.avg_ccu != null ? +(x.avg_ccu / 1e6).toFixed(2) : null),
+        itemStyle: { color: isDark() ? 'rgba(56,189,248,0.24)' : 'rgba(14,165,233,0.22)', borderRadius: [2, 2, 0, 0] }
+      },
+      {
+        name: '7日均线 (7D MA)',
+        type: 'line',
+        data: slice.map(x => x.ma7 != null ? +(x.ma7 / 1e6).toFixed(2) : null),
+        showSymbol: false,
+        smooth: true,
+        lineStyle: { width: 2.3, color: '#38bdf8' },
+        itemStyle: { color: '#38bdf8' }
+      },
+      {
+        name: '28日均线 (28D MA)',
+        type: 'line',
+        data: slice.map(x => x.ma28 != null ? +(x.ma28 / 1e6).toFixed(2) : null),
+        showSymbol: false,
+        smooth: true,
+        lineStyle: { width: 1.7, type: 'dashed', color: '#818cf8' },
+        itemStyle: { color: '#818cf8' }
+      },
+      {
+        name: '官方财报隐含 ACU (SEC季度)',
+        type: 'line',
+        step: 'end',
+        data: slice.map(x => x.official_acu != null ? +(x.official_acu / 1e6).toFixed(2) : null),
+        showSymbol: false,
+        lineStyle: { width: 2.2, color: '#10b981' },
+        itemStyle: { color: '#10b981' }
+      }
+    ];
+
+    if (showPeak) {
+      series.push({
+        name: '当日峰值 CCU',
+        type: 'line',
+        data: slice.map(x => x.peak_ccu != null ? +(x.peak_ccu / 1e6).toFixed(2) : null),
+        showSymbol: false,
+        lineStyle: { width: 1.1, color: 'rgba(245,158,11,0.72)' },
+        itemStyle: { color: '#f59e0b' },
+        markPoint: {
+          symbolSize: 44,
+          label: { fontSize: 10, formatter: p => p.value + 'M' },
+          data: [{ type: 'max', name: '区间峰值', itemStyle: { color: '#f59e0b' } }]
+        }
+      });
+    }
+
+    ch.setOption({
+      tooltip: {
+        trigger: 'axis',
+        valueFormatter: v => v != null ? v + 'M' : '—'
+      },
+      legend: { top: 0, textStyle: { color: tc, fontSize: 11 } },
+      grid: { left: 48, right: 20, top: 36, bottom: 52 },
+      dataZoom: [
+        { type: 'inside', start: 0, end: 100 },
+        { type: 'slider', height: 20, bottom: 6, borderColor: sc, textStyle: { color: tc, fontSize: 10 } }
+      ],
+      xAxis: {
+        type: 'category',
+        data: dates,
+        axisLabel: { color: tc, fontSize: 10, formatter: v => v.slice(2) },
+        axisLine: { lineStyle: { color: sc } }
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: tc, fontSize: 10, formatter: v => v + 'M' },
+        splitLine: { lineStyle: { color: sc } }
+      },
+      series
+    }, true);
+  }
+
+  function renderSpark24h() {
+    const ch = getChart('spark-24h');
+    const vals = state.overview.spark_24h || [];
+    ch.setOption({
+      grid: { left: 0, right: 0, top: 4, bottom: 2 },
+      xAxis: { type: 'category', show: false, data: vals.map((_, i) => i) },
+      yAxis: { type: 'value', show: false, min: 'dataMin' },
+      series: [{
+        type: 'line', data: vals, smooth: true, showSymbol: false,
+        lineStyle: { width: 2, color: '#38bdf8' },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(56,189,248,0.35)' }, { offset: 1, color: 'rgba(56,189,248,0.01)' }]) }
+      }]
+    });
+  }
+
+  function renderPlatformChart() {
+    if (!state.overview) return;
+    const ch = getChart('chart-platform');
+    const d = state.overview;
+    const tc = axisTextColor();
+    const sc = splitLineColor();
+
+    if (state.chartView === 'overlay') {
+      document.getElementById('trend-subtitle').textContent = `对比区间：${d.overlay.curr_range}（实线） vs ${d.overlay.prev_range}（虚线，UTC）`;
+      ch.setOption({
+        tooltip: {
+          trigger: 'axis',
+          valueFormatter: v => v != null ? (v / 1e6).toFixed(2) + 'M (' + fmtWan(v) + ')' : '—'
+        },
+        legend: { top: 0, textStyle: { color: tc, fontSize: 11 } },
+        grid: { left: 52, right: 18, top: 34, bottom: 28 },
+        xAxis: {
+          type: 'category',
+          data: d.overlay.labels,
+          axisLabel: { color: tc, fontSize: 10, interval: 47 },
+          axisLine: { lineStyle: { color: sc } }
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: { color: tc, fontSize: 10, formatter: v => (v / 1e6).toFixed(0) + 'M' },
+          splitLine: { lineStyle: { color: sc } }
+        },
+        series: [
+          {
+            name: `本期 (${d.overlay.curr_range})`,
+            type: 'line', data: d.overlay.curr, showSymbol: false, smooth: false,
+            lineStyle: { width: 2.3, color: '#38bdf8' },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(56,189,248,0.25)' }, { offset: 1, color: 'rgba(56,189,248,0.01)' }]) }
+          },
+          {
+            name: `上期 (${d.overlay.prev_range})`,
+            type: 'line', data: d.overlay.prev, showSymbol: false, smooth: false,
+            lineStyle: { width: 1.6, type: 'dashed', color: '#94a3b8' }
+          }
+        ]
+      }, true);
+    } else if (state.chartView === 'timeline') {
+      document.getElementById('trend-subtitle').textContent = `近 14–30 天全平台半小时 CCU 连续走势（含催化事件标记，UTC）`;
+      const labels = d.timeline.map(p => p.ts.slice(5, 16));
+      const vals = d.timeline.map(p => p.ccu);
+      const markLines = [];
+      (d.catalysts || []).forEach(c => {
+        const matchIdx = d.timeline.findIndex(p => p.ts.startsWith(c.event_date));
+        if (matchIdx >= 0) {
+          markLines.push({
+            xAxis: labels[matchIdx],
+            label: { formatter: c.title.slice(0, 10), color: '#f59e0b', fontSize: 10, position: 'insideEndTop' },
+            lineStyle: { color: '#f59e0b', type: 'dotted', width: 1.2 }
+          });
+        }
+      });
+      ch.setOption({
+        tooltip: { trigger: 'axis', valueFormatter: v => (v / 1e6).toFixed(2) + 'M' },
+        grid: { left: 52, right: 18, top: 28, bottom: 28 },
+        xAxis: { type: 'category', data: labels, axisLabel: { color: tc, fontSize: 10 }, axisLine: { lineStyle: { color: sc } } },
+        yAxis: { type: 'value', axisLabel: { color: tc, fontSize: 10, formatter: v => (v / 1e6).toFixed(0) + 'M' }, splitLine: { lineStyle: { color: sc } } },
+        series: [{
+          name: '全平台 CCU', type: 'line', data: vals, showSymbol: false,
+          lineStyle: { width: 2, color: '#38bdf8' },
+          areaStyle: { color: 'rgba(56,189,248,0.14)' },
+          markLine: { symbol: 'none', data: markLines }
+        }]
+      }, true);
+    } else {
+      document.getElementById('trend-subtitle').textContent = `每日日均 CCU vs 每日最高峰值（已入库 ${d.daily_history.length} 天）`;
+      const days = d.daily_history.map(x => x.date.slice(5));
+      ch.setOption({
+        tooltip: { trigger: 'axis', valueFormatter: v => (v / 1e6).toFixed(2) + 'M' },
+        legend: { top: 0, textStyle: { color: tc, fontSize: 11 } },
+        grid: { left: 52, right: 18, top: 34, bottom: 28 },
+        xAxis: { type: 'category', data: days, axisLabel: { color: tc, fontSize: 10 } },
+        yAxis: { type: 'value', axisLabel: { color: tc, fontSize: 10, formatter: v => (v / 1e6).toFixed(0) + 'M' }, splitLine: { lineStyle: { color: sc } } },
+        series: [
+          { name: '日均 CCU', type: 'bar', data: d.daily_history.map(x => x.avg_ccu), itemStyle: { color: '#38bdf8', borderRadius: [3, 3, 0, 0] } },
+          { name: '日峰值 CCU', type: 'line', data: d.daily_history.map(x => x.peak_ccu), smooth: true, lineStyle: { width: 2, color: '#f59e0b' }, itemStyle: { color: '#f59e0b' } }
+        ]
+      }, true);
+    }
+  }
+
+  function renderWaterfallChart() {
+    const wf = state.overview.waterfall;
+    const ch = getChart('chart-waterfall');
+    const tc = axisTextColor();
+    const sc = splitLineColor();
+    const tot = wf.platform_delta || 0;
+    const totEl = document.getElementById('wf-total');
+    totEl.textContent = `大盘净变动: ${tot >= 0 ? '+' : ''}${(tot / 10000).toFixed(1)} 万`;
+    totEl.className = 'text-xs font-semibold ' + textPctClass(tot);
+
+    const items = [
+      ...wf.positive.slice(0, 4).map(x => ({ name: x.name.slice(0, 14), val: +(x.delta / 10000).toFixed(1) })),
+      ...wf.negative.slice(0, 3).map(x => ({ name: x.name.slice(0, 14), val: +(x.delta / 10000).toFixed(1) })),
+      { name: '其他长尾汇总', val: +(wf.other_delta / 10000).toFixed(1) }
+    ].reverse();
+
+    ch.setOption({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: v => (v > 0 ? '+' : '') + v + ' 万' },
+      grid: { left: 96, right: 32, top: 6, bottom: 18 },
+      xAxis: { type: 'value', axisLabel: { color: tc, fontSize: 10, formatter: v => v + '万' }, splitLine: { lineStyle: { color: sc } } },
+      yAxis: { type: 'category', data: items.map(i => i.name), axisLabel: { color: tc, fontSize: 10 }, axisLine: { show: false }, axisTick: { show: false } },
+      series: [{
+        type: 'bar', barWidth: 13,
+        data: items.map(i => ({
+          value: i.val,
+          itemStyle: { color: i.val >= 0 ? '#10b981' : '#f43f5e', borderRadius: i.val >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3] }
+        })),
+        label: { show: true, position: 'right', fontSize: 10, color: tc, formatter: p => (p.value > 0 ? '+' : '') + p.value }
+      }]
+    }, true);
+  }
+
+  function renderConcentration() {
+    const conc = state.overview.concentration;
+    document.getElementById('conc-top10').textContent = `Top 10 合计占比: ${conc.top10_share_pct}%`;
+    const colors = ['#38bdf8', '#6366f1', '#a855f7', '#475569'];
+    const bar = document.getElementById('conc-bar');
+    const leg = document.getElementById('conc-legend');
+    bar.innerHTML = '';
+    leg.innerHTML = '';
+    conc.buckets.forEach((b, i) => {
+      const seg = document.createElement('div');
+      seg.style.width = b.share_pct + '%';
+      seg.style.backgroundColor = colors[i % colors.length];
+      seg.title = `${b.label}: ${fmtWan(b.ccu)} (${b.share_pct}%)`;
+      bar.appendChild(seg);
+
+      const item = document.createElement('div');
+      item.className = 'flex items-center justify-between gap-1';
+      item.innerHTML = `<span class="flex items-center gap-1.5 truncate"><span class="w-2 h-2 rounded-full shrink-0" style="background:${colors[i]}"></span><span class="truncate text-slate-600 dark:text-slate-300">${b.label}</span></span><span class="font-semibold shrink-0">${b.share_pct}%</span>`;
+      leg.appendChild(item);
+    });
+  }
+
+  function getFilteredGames() {
+    if (!state.overview) return [];
+    const q = (document.getElementById('game-search').value || '').toLowerCase().trim();
+    return state.overview.games.filter(g => {
+      if (state.gameFilter === 'watchlist' && !g.is_watchlist) return false;
+      if (state.gameFilter === 'evergreen' && g.archetype !== 'evergreen') return false;
+      if (state.gameFilter === 'spike' && g.archetype !== 'spike') return false;
+      if (state.gameFilter === 'breakout' && g.archetype !== 'breakout') return false;
+      if (state.gameFilter === 'earning' && (!g.top_earning_rank || g.top_earning_rank > 30)) return false;
+      if (q && !g.name.toLowerCase().includes(q) && !(g.genre || '').toLowerCase().includes(q) && !(g.title_tags || []).join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function archetypeBadge(g) {
+    const map = {
+      evergreen: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+      spike: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+      breakout: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+      steady: 'bg-slate-500/15 text-slate-400 border-slate-500/20',
+    };
+    const icon = { evergreen: '💎', spike: '⚡', breakout: '🚀', steady: '•' }[g.archetype] || '';
+    return `<span class="px-1.5 py-0.5 rounded border text-[10px] font-medium ${map[g.archetype] || map.steady}">${icon} ${g.archetype_label}</span>`;
+  }
+
+  function renderGamesTable() {
+    const rows = getFilteredGames();
+    const tb = document.getElementById('games-tbody');
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="11" class="py-8 text-center text-slate-400">无匹配体验</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map((g, idx) => {
+      const tags = (g.title_tags || []).map(t => `<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-400 text-[10px]">${t}</span>`).join(' ');
+      const earnStr = g.top_earning_rank
+        ? `#${g.top_earning_rank}` + (g.earning_rank_delta ? (g.earning_rank_delta > 0 ? ` <span class="text-emerald-500">↑${g.earning_rank_delta}</span>` : ` <span class="text-rose-500">↓${Math.abs(g.earning_rank_delta)}</span>`) : '')
+        : '<span class="text-slate-400">—</span>';
+      return `
+        <tr onclick="openGameDrawer(${g.universe_id})" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-navy-800/70 transition">
+          <td class="py-2 px-2 text-center" onclick="event.stopPropagation(); toggleWatchlist(${g.universe_id})">
+            <span class="text-sm ${g.is_watchlist ? 'text-amber-400' : 'text-slate-400 hover:text-amber-300'}">${g.is_watchlist ? '★' : '☆'}</span>
+          </td>
+          <td class="py-2 px-2 text-slate-400 font-mono">${idx + 1}</td>
+          <td class="py-2 px-2">
+            <div class="font-semibold text-slate-800 dark:text-slate-100 flex items-center flex-wrap gap-1.5">
+              <span>${g.name}</span> ${tags}
+            </div>
+            <div class="text-[10px] text-slate-400">${g.genre || '—'} · ${g.creator_name || ''}</div>
+          </td>
+          <td class="py-2 px-2 whitespace-nowrap">${archetypeBadge(g)}</td>
+          <td class="py-2 px-2 text-right font-mono">${fmtWan(g.playing)}</td>
+          <td class="py-2 px-2 text-right font-mono font-semibold">${fmtWan(g.avg_curr)}</td>
+          <td class="py-2 px-2 text-right font-mono font-semibold ${textPctClass(g.wow_pct)}">${fmtPct(g.wow_pct)}</td>
+          <td class="py-2 px-2 text-right font-mono">${fmtWan(g.peak_curr)}</td>
+          <td class="py-2 px-2 text-right font-mono ${g.peak_to_avg >= 6 ? 'text-amber-400 font-semibold' : ''}">${g.peak_to_avg ? g.peak_to_avg.toFixed(1) + 'x' : '—'}</td>
+          <td class="py-2 px-2 text-right font-mono">${g.sun_sat_ratio ? g.sun_sat_ratio.toFixed(0) + '%' : '—'}</td>
+          <td class="py-2 px-2 text-right font-mono">${earnStr}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderScatterChart() {
+    const ch = getChart('chart-scatter');
+    const tc = axisTextColor();
+    const sc = splitLineColor();
+    const list = getFilteredGames().filter(g => g.avg_curr && g.peak_to_avg);
+    const colorMap = { evergreen: '#38bdf8', spike: '#f59e0b', breakout: '#10b981', steady: '#94a3b8' };
+
+    const pts = list.map(g => ({
+      name: g.name,
+      universe_id: g.universe_id,
+      value: [
+        Math.max(-60, Math.min(200, g.wow_pct !== null ? g.wow_pct : 0)),
+        +(g.avg_curr / 10000).toFixed(1),
+        +(g.peak_curr / 10000).toFixed(1),
+        g.peak_to_avg,
+        g.top_earning_rank || 99
+      ],
+      itemStyle: { color: colorMap[g.archetype] || '#94a3b8', opacity: 0.85 }
+    }));
+
+    ch.setOption({
+      tooltip: {
+        formatter: p => {
+          const v = p.data.value;
+          return `<div class="text-xs"><b>${p.data.name}</b><br/>WoW 环比: ${v[0]}%<br/>7日均值: ${v[1]} 万<br/>7日峰值: ${v[2]} 万 (峰均比 ${v[3]}x)<br/>畅销榜: ${v[4] < 99 ? '#' + v[4] : '未入前90'}</div>`;
+        }
+      },
+      grid: { left: 60, right: 30, top: 30, bottom: 42 },
+      xAxis: { name: '7日均 CCU 环比增速 (%)', nameLocation: 'middle', nameGap: 25, nameTextStyle: { color: tc, fontSize: 11 }, axisLabel: { color: tc, formatter: v => v + '%' }, splitLine: { lineStyle: { color: sc } } },
+      yAxis: { name: '7日平均 CCU (万)', nameTextStyle: { color: tc, fontSize: 11 }, axisLabel: { color: tc, formatter: v => v + '万' }, splitLine: { lineStyle: { color: sc } } },
+      series: [{
+        type: 'scatter',
+        symbolSize: d => Math.max(12, Math.min(54, Math.sqrt(d[2]) * 2.2)),
+        label: { show: true, position: 'top', fontSize: 10, color: tc, formatter: p => p.data.value[1] >= 12 || p.data.value[0] >= 40 ? p.data.name.slice(0, 14) : '' },
+        data: pts
+      }]
+    }, true);
+
+    ch.off('click');
+    ch.on('click', p => { if (p.data && p.data.universe_id) openGameDrawer(p.data.universe_id); });
+  }
+
+  function renderAlerts() {
+    const el = document.getElementById('alerts-list');
+    const items = state.overview.alerts || [];
+    if (!items.length) {
+      el.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">暂无显著异动</div>';
+      return;
+    }
+    const badgeColor = {
+      mega_peak: 'bg-rose-500/15 text-rose-400',
+      breakout: 'bg-emerald-500/15 text-emerald-400',
+      title_change: 'bg-sky-500/15 text-sky-400',
+      earning_jump: 'bg-amber-500/15 text-amber-400',
+      title_tag: 'bg-indigo-500/15 text-indigo-400'
+    };
+    el.innerHTML = items.map(a => `
+      <div onclick="${a.universe_id ? `openGameDrawer(${a.universe_id})` : ''}" class="${a.universe_id ? 'cursor-pointer hover:border-sky-500/40' : ''} p-2.5 rounded-lg bg-slate-50 dark:bg-navy-800/60 border border-slate-200 dark:border-slate-800 transition">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${badgeColor[a.type] || 'bg-slate-700 text-slate-300'}">${a.badge}</span>
+            <span class="text-xs font-semibold truncate">${a.title}</span>
+          </div>
+          <span class="text-[10px] text-slate-400 shrink-0">${(a.ts || '').slice(5, 16)}</span>
+        </div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${a.detail}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderCatalysts() {
+    const el = document.getElementById('catalysts-list');
+    const items = state.overview.catalysts || [];
+    const catMap = { holiday: '🏖 假期', platform: '⚙ 平台', game_update: '🎮 大作', earnings: '📊 财报' };
+    el.innerHTML = items.map(c => `
+      <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-navy-800/60 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-mono font-bold text-sky-500">${c.event_date}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-navy-700 text-[10px]">${catMap[c.category] || c.category}</span>
+            <span class="font-semibold">${c.title}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${c.notes || ''}</div>
+        </div>
+        ${(!IS_STATIC_READONLY && c.is_custom) ? `<button onclick="deleteCatalyst(${c.id})" class="text-slate-400 hover:text-rose-400 text-xs px-1">✕</button>` : ''}
+      </div>
+    `).join('');
+  }
+
+  async function toggleWatchlist(uid) {
+    if (IS_STATIC_READONLY) {
+      if (state.localWatchlist.has(uid)) state.localWatchlist.delete(uid);
+      else state.localWatchlist.add(uid);
+      localStorage.setItem('rblx_ro_watchlist', JSON.stringify(Array.from(state.localWatchlist)));
+      if (state.overview && state.overview.games) {
+        const item = state.overview.games.find(x => x.universe_id === uid);
+        if (item) item.is_watchlist = state.localWatchlist.has(uid);
+      }
+      renderGamesTable();
+      showToast('已更新当前浏览器本地自选标记');
+      return;
+    }
+    await fetch(`/api/games/${uid}/watchlist`, { method: 'POST' });
+    await loadOverview();
+  }
+
+  async function openGameDrawer(uid) {
+    let data = null;
+    if (IS_STATIC_READONLY) {
+      if (!state.gamesDetailCache) {
+        const res = await fetch(`./data/games_detail.json?v=${cacheBust()}`);
+        if (res.ok) state.gamesDetailCache = await res.json();
+        else state.gamesDetailCache = {};
+      }
+      data = state.gamesDetailCache[String(uid)] || null;
+      if (!data) return;
+    } else {
+      const res = await fetch(`/api/games/${uid}`);
+      if (!res.ok) return;
+      data = await res.json();
+    }
+    const g = data.game;
+    const m = data.metrics;
+    document.getElementById('dr-name').textContent = g.name;
+    document.getElementById('dr-genre').textContent = g.genre || 'Experience';
+    document.getElementById('dr-sub').textContent = `Creator: ${g.creator_name || '—'} · Universe ID: ${g.universe_id}`;
+    document.getElementById('dr-live').textContent = fmtWan(g.playing);
+    document.getElementById('dr-avg').innerHTML = `${fmtWan(m.curr_week_avg)} <span class="text-xs ${textPctClass(m.wow_pct)}">${fmtPct(m.wow_pct)}</span>`;
+    document.getElementById('dr-peak').innerHTML = `${fmtWan(m.curr_week_peak)} <span class="text-xs text-slate-400">${m.peak_to_avg ? m.peak_to_avg + 'x' : ''}</span>`;
+    document.getElementById('dr-earn').textContent = g.top_earning_rank ? '#' + g.top_earning_rank : '未入前90';
+
+    document.getElementById('dr-meta').innerHTML = `
+      <div>累计访问量 (Visits): <b>${(g.visits || 0).toLocaleString()}</b> · 收藏数: <b>${(g.favorited_count || 0).toLocaleString()}</b></div>
+      <div>最后版本更新 (API updated): <b>${(g.updated_at || '—').slice(0, 19).replace('T', ' ')}</b></div>
+      <div>已追踪最高峰值: <b>${fmtWan(m.tracked_max_ccu)}</b> (${m.tracked_max_ts || '—'} UTC)</div>
+      ${g.prev_name && g.prev_name !== g.name ? `<div class="text-sky-400">原标题变更: 「${g.prev_name}」 → 「${g.name}」</div>` : ''}
+    `;
+    document.getElementById('dr-links').innerHTML = `
+      ${g.root_place_id ? `<a target="_blank" href="https://www.roblox.com/games/${g.root_place_id}" class="px-3 py-1.5 rounded-lg bg-sky-600 text-white hover:bg-sky-500">↗ Roblox 官方页面</a>` : ''}
+      ${g.root_place_id ? `<a target="_blank" href="https://www.rolimons.com/game/${g.root_place_id}" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-navy-800 hover:bg-slate-300 dark:hover:bg-navy-700">↗ Rolimon's 历史 ATH</a>` : ''}
+      ${g.root_place_id ? `<a target="_blank" href="https://romonitorstats.com/experience/${g.root_place_id}/" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-navy-800 hover:bg-slate-300 dark:hover:bg-navy-700">↗ RoMonitor 详情</a>` : ''}
+    `;
+
+    document.getElementById('drawer-backdrop').classList.remove('hidden');
+    document.getElementById('game-drawer').classList.remove('translate-x-full');
+
+    setTimeout(() => {
+      const ch = getChart('chart-drawer');
+      const tc = axisTextColor();
+      const sc = splitLineColor();
+      const pts = data.series || [];
+      ch.setOption({
+        tooltip: { trigger: 'axis', valueFormatter: v => fmtWan(v) + ` (${v.toLocaleString()})` },
+        grid: { left: 48, right: 14, top: 14, bottom: 24 },
+        xAxis: { type: 'category', data: pts.map(p => p.ts.slice(5, 16)), axisLabel: { color: tc, fontSize: 10 } },
+        yAxis: { type: 'value', axisLabel: { color: tc, fontSize: 10, formatter: v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (v / 1000).toFixed(0) + 'k' }, splitLine: { lineStyle: { color: sc } } },
+        series: [{
+          type: 'line', data: pts.map(p => p.ccu), showSymbol: false,
+          lineStyle: { width: 2, color: '#38bdf8' },
+          areaStyle: { color: 'rgba(56,189,248,0.18)' }
+        }]
+      }, true);
+      ch.resize();
+    }, 80);
+  }
+
+  function closeDrawer() {
+    document.getElementById('drawer-backdrop').classList.add('hidden');
+    document.getElementById('game-drawer').classList.add('translate-x-full');
+  }
+
+  function renderRblxKPI() {
+    if (!state.rblx) return;
+    const q = state.rblx.quote;
+    const b = state.rblx.qtd_bridge;
+    document.getElementById('kpi-rblx-price').textContent = q.price ? '$' + q.price.toFixed(2) : '—';
+    const dEl = document.getElementById('kpi-rblx-day');
+    dEl.textContent = fmtPct(q.day_change_pct);
+    dEl.className = 'px-1.5 py-0.5 rounded text-[11px] font-semibold ' + badgeClass(q.day_change_pct);
+    document.getElementById('kpi-rblx-rets').innerHTML = `<span class="${textPctClass(q.ret_1w)}">${fmtPct(q.ret_1w)}</span> / <span class="${textPctClass(q.ret_qtd)}">${fmtPct(q.ret_qtd)}</span>`;
+    document.getElementById('kpi-rblx-q4').textContent = b.q4_consensus_m ? `$${(b.q4_consensus_m / 1000).toFixed(2)}B` : '—';
+  }
+
+  function renderRblxTab() {
+    if (!state.rblx) return;
+    const q = state.rblx.quote;
+    const b = state.rblx.qtd_bridge;
+    document.getElementById('rblx-price').textContent = q.price ? '$' + q.price.toFixed(2) : '—';
+    const dc = document.getElementById('rblx-day-chg');
+    dc.textContent = fmtPct(q.day_change_pct);
+    dc.className = 'text-sm font-bold ' + textPctClass(q.day_change_pct);
+    document.getElementById('rblx-time').textContent = `数据时间: ${q.market_time || '—'}`;
+
+    [['rblx-1w', q.ret_1w], ['rblx-1m', q.ret_1m], ['rblx-qtd', q.ret_qtd], ['rblx-ytd', q.ret_ytd]].forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      el.textContent = fmtPct(val);
+      el.className = 'text-xl font-bold mt-1.5 ' + textPctClass(val);
+    });
+    document.getElementById('rblx-52w').textContent = q.low_52w && q.high_52w ? `$${q.low_52w} – $${q.high_52w}` : '—';
+
+    document.getElementById('qtd-bridge-pill').textContent =
+      `QTD 本地追踪日均 CCU: ${b.qtd_tracked_acu_m || '—'}M (${b.qtd_days_count}天) · Q4 指引 $${b.q4_guidance_low_m ? (b.q4_guidance_low_m/1000).toFixed(2) : '—'}B–$${b.q4_guidance_high_m ? (b.q4_guidance_high_m/1000).toFixed(2) : '—'}B vs 共识 $${b.q4_consensus_m ? (b.q4_consensus_m/1000).toFixed(2) : '—'}B`;
+
+    const tb = document.getElementById('consensus-tbody');
+    tb.innerHTML = state.rblx.consensus.map(c => {
+      const st = c.status === 'actual'
+        ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[10px] font-semibold">实际</span>'
+        : '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 text-[10px] font-semibold">预期</span>';
+      const guid = (c.guidance_low_m && c.guidance_high_m) ? `$${c.guidance_low_m.toLocaleString()}–$${c.guidance_high_m.toLocaleString()}` : '—';
+      return `
+        <tr class="hover:bg-slate-50 dark:hover:bg-navy-800/60">
+          <td class="py-2.5 px-3 font-bold">${c.quarter}</td>
+          <td class="py-2.5 px-2">${st}</td>
+          <td class="py-2.5 px-2 text-right font-mono font-semibold">${c.actual_bookings_m ? '$' + c.actual_bookings_m.toLocaleString() : '—'}</td>
+          <td class="py-2.5 px-2 text-right font-mono text-slate-500 dark:text-slate-400">${guid}</td>
+          <td class="py-2.5 px-2 text-right font-mono font-bold text-sky-500">${c.consensus_bookings_m ? '$' + c.consensus_bookings_m.toLocaleString() : '—'}</td>
+          <td class="py-2.5 px-2 text-right font-mono font-semibold ${textPctClass(c.yoy_pct)}">${fmtPct(c.yoy_pct)}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${c.dau_m ? c.dau_m + 'M' : '—'}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${c.hours_engaged_b ? c.hours_engaged_b + 'B' : '—'}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${c.implied_acu_m ? c.implied_acu_m.toFixed(2) + 'M' : '—'}</td>
+          <td class="py-2.5 px-2 text-[11px] text-slate-500 dark:text-slate-400 max-w-xs">${c.notes || ''}</td>
+          ${IS_STATIC_READONLY ? '' : `<td class="py-2.5 px-2 text-center"><button onclick='openConsensusModal(${JSON.stringify(c)})' class="px-2 py-1 rounded bg-slate-100 dark:bg-navy-800 hover:bg-sky-500 hover:text-white transition">编辑</button></td>`}
+        </tr>
+      `;
+    }).join('');
+
+    if (state.tab === 'rblx') renderRblxCharts();
+  }
+
+  function setRblxRange(days) {
+    state.rblxRange = days;
+    [365, 790, 9999].forEach(d => {
+      const el = document.getElementById('rr-' + d);
+      if (!el) return;
+      el.className = d === days
+        ? 'px-2 py-1 rounded-md bg-sky-500 text-white font-medium'
+        : 'px-2 py-1 rounded-md text-slate-500 dark:text-slate-300';
+    });
+    renderRblxCharts();
+  }
+
+  function setBookingsView(v) {
+    state.bookingsView = v;
+    ['3y', '2026'].forEach(k => {
+      const el = document.getElementById('bv-' + k);
+      if (!el) return;
+      el.className = k === v
+        ? 'px-2 py-1 rounded-md bg-sky-500 text-white font-medium'
+        : 'px-2 py-1 rounded-md text-slate-500 dark:text-slate-300';
+    });
+    renderRblxCharts();
+  }
+
+  function renderRblxCharts() {
+    if (!state.rblx) return;
+    const tc = axisTextColor();
+    const sc = splitLineColor();
+
+    const ch1 = getChart('chart-rblx-ccu');
+    const fullSer = state.rblx.aligned_series || [];
+    let ser;
+    if (state.rblxRange === 790) {
+      ser = fullSer.filter(x => x.avg_ccu !== null || x.date >= '2024-10-11');
+    } else if (state.rblxRange >= fullSer.length) {
+      ser = fullSer;
+    } else {
+      ser = fullSer.slice(-state.rblxRange);
+    }
+
+    ch1.setOption({
+      tooltip: { trigger: 'axis' },
+      legend: { top: 0, textStyle: { color: tc, fontSize: 10.5 } },
+      grid: { left: 48, right: 52, top: 34, bottom: 50 },
+      dataZoom: [
+        { type: 'inside', start: 0, end: 100 },
+        { type: 'slider', height: 18, bottom: 6, borderColor: sc, textStyle: { color: tc, fontSize: 10 } }
+      ],
+      xAxis: { type: 'category', data: ser.map(x => x.date.slice(2)), axisLabel: { color: tc, fontSize: 10 } },
+      yAxis: [
+        { type: 'value', name: 'RBLX ($)', nameTextStyle: { color: tc, fontSize: 10 }, scale: true, axisLabel: { color: tc, fontSize: 10, formatter: v => '$' + v }, splitLine: { lineStyle: { color: sc } } },
+        { type: 'value', name: 'CCU (M)', nameTextStyle: { color: tc, fontSize: 10 }, scale: true, axisLabel: { color: tc, fontSize: 10, formatter: v => v + 'M' }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: 'RBLX 收盘价 ($)', type: 'line', yAxisIndex: 0, data: ser.map(x => x.close), showSymbol: false, lineStyle: { width: 2.2, color: '#818cf8' }, areaStyle: { color: 'rgba(129,140,248,0.10)' } },
+        { name: 'RoTrends 7日均线 (M)', type: 'line', yAxisIndex: 1, data: ser.map(x => x.ma7_ccu ? +(x.ma7_ccu / 1e6).toFixed(2) : null), showSymbol: false, smooth: true, lineStyle: { width: 2.1, color: '#38bdf8' }, itemStyle: { color: '#38bdf8' } },
+        { name: '官方财报隐含 ACU (M)', type: 'line', step: 'end', yAxisIndex: 1, data: ser.map(x => x.official_acu_m), showSymbol: false, lineStyle: { width: 2, type: 'dashed', color: '#10b981' }, itemStyle: { color: '#10b981' } }
+      ]
+    }, true);
+
+    const ch2 = getChart('chart-bookings');
+    if (state.bookingsView === '3y' && state.rblx.quarterly_3y && state.rblx.quarterly_3y.length) {
+      const q3 = state.rblx.quarterly_3y;
+      ch2.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { top: 0, textStyle: { color: tc, fontSize: 10.5 } },
+        grid: { left: 50, right: 44, top: 34, bottom: 34 },
+        xAxis: { type: 'category', data: q3.map(x => x.quarter.replace(' 20', '\'')), axisLabel: { color: tc, fontSize: 9.5, rotate: 30 } },
+        yAxis: [
+          { type: 'value', name: 'Bookings', nameTextStyle: { color: tc, fontSize: 10 }, axisLabel: { color: tc, fontSize: 10, formatter: v => '$' + (v / 1000).toFixed(1) + 'B' }, splitLine: { lineStyle: { color: sc } } },
+          { type: 'value', name: 'ACU (M)', nameTextStyle: { color: tc, fontSize: 10 }, axisLabel: { color: tc, fontSize: 10, formatter: v => v + 'M' }, splitLine: { show: false } }
+        ],
+        series: [
+          {
+            name: '季度 Bookings ($M)', type: 'bar', yAxisIndex: 0, barMaxWidth: 20,
+            data: q3.map(x => ({ value: x.bookings_m, itemStyle: { color: x.status === 'actual' ? '#38bdf8' : 'rgba(56,189,248,0.45)', borderRadius: [3, 3, 0, 0] } }))
+          },
+          {
+            name: '官方隐含 ACU (M)', type: 'line', yAxisIndex: 1, smooth: true,
+            data: q3.map(x => x.official_acu_m),
+            lineStyle: { width: 2.3, color: '#10b981' }, itemStyle: { color: '#10b981' }, symbolSize: 6
+          }
+        ]
+      }, true);
+    } else {
+      const qRows = state.rblx.consensus.filter(c => c.quarter.startsWith('Q'));
+      ch2.setOption({
+        tooltip: { trigger: 'axis', valueFormatter: v => v ? '$' + v.toLocaleString() + 'M' : '—' },
+        legend: { top: 0, textStyle: { color: tc, fontSize: 11 } },
+        grid: { left: 54, right: 16, top: 34, bottom: 26 },
+        xAxis: { type: 'category', data: qRows.map(x => x.quarter), axisLabel: { color: tc, fontSize: 11 } },
+        yAxis: { type: 'value', axisLabel: { color: tc, fontSize: 10, formatter: v => '$' + (v / 1000).toFixed(1) + 'B' }, splitLine: { lineStyle: { color: sc } } },
+        series: [
+          { name: '实际 Bookings', type: 'bar', barMaxWidth: 28, data: qRows.map(x => x.actual_bookings_m), itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] } },
+          { name: '市场一致预期', type: 'bar', barMaxWidth: 28, data: qRows.map(x => x.consensus_bookings_m), itemStyle: { color: '#38bdf8', borderRadius: [4, 4, 0, 0] } },
+          { name: '指引中枢', type: 'line', data: qRows.map(x => (x.guidance_low_m && x.guidance_high_m) ? (x.guidance_low_m + x.guidance_high_m) / 2 : null), lineStyle: { type: 'dashed', width: 2, color: '#f59e0b' }, itemStyle: { color: '#f59e0b' }, symbolSize: 8 }
+        ]
+      }, true);
+    }
+  }
+
+  function openConsensusModal(c) {
+    state.editingQuarter = c.quarter;
+    document.getElementById('cm-title').textContent = `编辑 ${c.quarter} Bookings 与运营预期`;
+    document.getElementById('cm-actual').value = c.actual_bookings_m ?? '';
+    document.getElementById('cm-consensus').value = c.consensus_bookings_m ?? '';
+    document.getElementById('cm-glow').value = c.guidance_low_m ?? '';
+    document.getElementById('cm-ghigh').value = c.guidance_high_m ?? '';
+    document.getElementById('cm-yoy').value = c.yoy_pct ?? '';
+    document.getElementById('cm-dau').value = c.dau_m ?? '';
+    document.getElementById('cm-hours').value = c.hours_engaged_b ?? '';
+    document.getElementById('cm-acu').value = c.implied_acu_m ?? '';
+    document.getElementById('cm-notes').value = c.notes ?? '';
+    document.getElementById('consensus-modal').classList.remove('hidden');
+  }
+  function closeConsensusModal() { document.getElementById('consensus-modal').classList.add('hidden'); }
+  function numOrNull(id) { const v = document.getElementById(id).value.trim(); return v === '' ? null : parseFloat(v); }
+
+  async function saveConsensusEdit() {
+    const payload = {
+      actual_bookings_m: numOrNull('cm-actual'),
+      consensus_bookings_m: numOrNull('cm-consensus'),
+      guidance_low_m: numOrNull('cm-glow'),
+      guidance_high_m: numOrNull('cm-ghigh'),
+      yoy_pct: numOrNull('cm-yoy'),
+      dau_m: numOrNull('cm-dau'),
+      hours_engaged_b: numOrNull('cm-hours'),
+      implied_acu_m: numOrNull('cm-acu'),
+      notes: document.getElementById('cm-notes').value.trim(),
+    };
+    const res = await fetch(`/api/rblx/consensus/${encodeURIComponent(state.editingQuarter)}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      closeConsensusModal();
+      await loadRblx();
+      showToast(`已更新 ${state.editingQuarter} 预期数据`);
+    }
+  }
+
+  function toggleCatalystForm() {
+    document.getElementById('catalyst-form').classList.toggle('hidden');
+  }
+  async function saveCatalyst() {
+    const event_date = document.getElementById('cat-date').value;
+    const title = document.getElementById('cat-title').value.trim();
+    const category = document.getElementById('cat-type').value;
+    const notes = document.getElementById('cat-notes').value.trim();
+    if (!event_date || !title) { showToast('请填写日期和事件标题'); return; }
+    await fetch('/api/catalysts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_date, title, category, notes })
+    });
+    document.getElementById('cat-title').value = '';
+    document.getElementById('cat-notes').value = '';
+    toggleCatalystForm();
+    await loadOverview();
+    showToast('已添加到催化日历');
+  }
+  async function deleteCatalyst(id) {
+    await fetch(`/api/catalysts/${id}`, { method: 'DELETE' });
+    await loadOverview();
+  }
+
+  async function loadReports() {
+    const url = IS_STATIC_READONLY ? `./data/reports.json?v=${cacheBust()}` : '/api/reports';
+    const res = await fetch(url);
+    const data = await res.json();
+    state.reports = data.reports || [];
+    const sb = document.getElementById('reports-sidebar');
+    if (!state.reports.length) {
+      sb.innerHTML = `<div class="text-xs text-slate-400 p-3">${IS_STATIC_READONLY ? '暂无已发布周报' : '暂无历史周报，点击右上角立即生成'}</div>`;
+      document.getElementById('report-viewer').innerHTML = '';
+      return;
+    }
+    sb.innerHTML = state.reports.map(r => {
+      const s = r.summary || {};
+      const active = (state.activeReportWeek || state.reports[0].week_start) === r.week_start;
+      return `
+        <button onclick="selectReport('${r.week_start}')" class="w-full text-left p-2.5 rounded-lg border transition ${active ? 'bg-sky-500/15 border-sky-500/40' : 'bg-slate-50 dark:bg-navy-800/50 border-transparent hover:border-slate-700'}">
+          <div class="text-xs font-bold">${r.week_start} ~ ${r.week_end}</div>
+          <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            <span>均量 ${fmtWan(s.curr_avg)}</span>
+            <span class="${textPctClass(s.wow_avg_pct)} font-semibold">${fmtPct(s.wow_avg_pct)}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+    selectReport(state.activeReportWeek || state.reports[0].week_start, false);
+  }
+
+  function selectReport(weekStart, rerenderList = true) {
+    state.activeReportWeek = weekStart;
+    const rep = state.reports.find(r => r.week_start === weekStart);
+    if (!rep) return;
+    const fileNote = (!IS_STATIC_READONLY && rep.file_path) ? ` · 本地文件: ${rep.file_path}` : '';
+    document.getElementById('report-meta').textContent = `周期: ${rep.week_start} ~ ${rep.week_end} · 生成于 ${rep.generated_at} UTC${fileNote}`;
+    document.getElementById('report-viewer').innerHTML = marked.parse(rep.markdown_content || '');
+    if (rerenderList) loadReports();
+  }
+
+  async function generateReportNow() {
+    const btn = document.getElementById('btn-gen-report');
+    btn.disabled = true; btn.textContent = '生成中...';
+    try {
+      const res = await fetch('/api/reports/generate', { method: 'POST' });
+      const rep = await res.json();
+      if (res.ok) {
+        state.activeReportWeek = rep.week_start;
+        await loadReports();
+        showToast(`已生成周报：${rep.week_start} ~ ${rep.week_end}`);
+      } else {
+        showToast(rep.detail || '生成失败');
+      }
+    } finally {
+      btn.disabled = false; btn.textContent = '⚡ 立即生成 / 刷新上周周报';
+    }
+  }
+
+  function copyCurrentReport() {
+    const rep = state.reports.find(r => r.week_start === state.activeReportWeek);
+    if (!rep) return;
+    navigator.clipboard.writeText(rep.markdown_content);
+    showToast('已复制 Markdown 周报到剪贴板');
+  }
+  function downloadCurrentReport() {
+    if (!state.activeReportWeek) return;
+    const rep = state.reports.find(r => r.week_start === state.activeReportWeek);
+    if (rep && rep.markdown_content) {
+      const blob = new Blob([rep.markdown_content], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${rep.week_start}_to_${rep.week_end}_roblox_ccu_weekly.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      return;
+    }
+    if (!IS_STATIC_READONLY) {
+      window.open(`/api/reports/${state.activeReportWeek}/download`, '_blank');
+    }
+  }
+
+  async function triggerSync() {
+    const btn = document.getElementById('btn-sync');
+    const txt = document.getElementById('sync-text');
+    btn.disabled = true; txt.textContent = '同步中...';
+    try {
+      await fetch('/api/sync', { method: 'POST' });
+      await loadAll();
+      showToast('数据同步完成');
+    } catch (e) {
+      showToast('同步遇到异常，请检查网络');
+    } finally {
+      btn.disabled = false; txt.textContent = '同步数据';
+    }
+  }
+
+  function rerenderAllCharts() {
+    if (state.overview && !state.overview.empty) {
+      renderSpark24h();
+      renderPlatformChart();
+      renderYearlyChart();
+      renderWaterfallChart();
+      if (state.gamesView === 'scatter') renderScatterChart();
+    }
+    if (state.tab === 'rblx' && state.rblx) renderRblxCharts();
+    if (state.tab === 'build' && state.buildRadar) renderBuildRadar();
+  }
+
+  applyReadonlyUI();
+  loadAll();
+  setInterval(loadAll, 5 * 60 * 1000);
+</script>
+</body>
+</html>
